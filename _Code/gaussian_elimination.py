@@ -36,13 +36,19 @@ try:                                     # spoken length of each line (make_voic
 except FileNotFoundError:
     SPEECH = {}
 
-BG = "#0e1621"
-PIVOT = YELLOW
-OP = "#58C4DD"        # row-operation colour (blue)
-ZERO = "#83C167"      # entries we have eliminated (green)
-RHS = "#FF8C69"       # right-hand-side column b (orange)
-DIM = GREY_B
-PLANE_COLORS = ["#58C4DD", "#83C167", "#C77DFF"]   # R1, R2, R3
+# ---- whimsical "notebook" theme
+BG = "#FFF8EC"        # cream paper
+INK = "#2D3047"       # main ink colour (text + maths)
+SOFT = "#8D8FA3"      # soft grey ink
+PIVOT = "#F08A24"     # pivots (tangerine)
+OP = "#3F7CC8"        # row operations (blueberry)
+ZERO = "#2E9E6B"      # eliminated zeros (mint)
+RHS = "#D1495B"       # right-hand side b (raspberry)
+DIM = SOFT
+PLANE_COLORS = ["#2F8FCB", "#2FA36B", "#9466D6"]   # R1, R2, R3
+PASTELS = ["#FFC8DD", "#BDE0FE", "#CDEAC0", "#FFE5A0", "#D7C5F5"]
+HEAD_FONT, BODY_FONT = "Fredoka", "Patrick Hand"
+BOUNCE = rate_functions.ease_out_back
 
 config.background_color = BG
 
@@ -86,6 +92,7 @@ class Narrated:
 class NScene(Narrated, Scene):
     def setup(self):
         self.setup_cues()
+        add_doodles(self)
 
 
 class N3DScene(Narrated, ThreeDScene):
@@ -94,7 +101,13 @@ class N3DScene(Narrated, ThreeDScene):
         self.setup_cues()
 
 
-def T(s, fs=36, color=WHITE, alignment="center", **kw):
+def T(s, fs=36, color=INK, alignment="center", **kw):
+    """Bold text -> rounded Fredoka; everything else -> handwritten Patrick Hand."""
+    if kw.get("weight") == BOLD:
+        kw = {**kw, "font": HEAD_FONT, "weight": SEMIBOLD}
+    else:
+        kw = {"font": BODY_FONT, **kw}
+        fs = fs * 1.18                   # Patrick Hand runs small
     if "\n" in s:   # multi-line text
         lines = [Text(l, font_size=fs, color=color, **kw) for l in s.split("\n")]
         return VGroup(*lines).arrange(DOWN, buff=0.14,
@@ -102,17 +115,91 @@ def T(s, fs=36, color=WHITE, alignment="center", **kw):
     return Text(s, font_size=fs, color=color, **kw)
 
 
-def M(s, fs=44, color=WHITE):
+def M(s, fs=44, color=INK):
     return MathTex(s, font_size=fs, color=color)
 
 
 def heading(s):
-    return T(s, 40, WHITE, weight=BOLD).to_edge(UP, buff=0.45)
+    """Rounded title with a wobbly hand-drawn underline."""
+    t = T(s, 42, INK, weight=BOLD)
+    w = t.width / 2 + 0.15
+    squiggle = FunctionGraph(lambda x: 0.05 * np.sin(9 * x), x_range=[-w, w],
+                             color=PIVOT, stroke_width=5).next_to(t, DOWN, 0.12)
+    return VGroup(t, squiggle).to_edge(UP, buff=0.35)
+
+
+def sparkle(size=0.22, color=PIVOT):
+    """Four-point doodle star."""
+    pts = []
+    for k in range(8):
+        r = size if k % 2 == 0 else size * 0.32
+        a = k * PI / 4 + PI / 2
+        pts.append([r * np.cos(a), r * np.sin(a), 0])
+    return Polygon(*pts, color=color, fill_color=color, fill_opacity=1, stroke_width=0)
+
+
+def add_doodles(scene, spots=None):
+    """Twinkling sparkles + dots around the edges, plus faint notebook dots."""
+    grid = VGroup(*[Dot([x, y, 0], radius=0.018, color="#E7DCC8")
+                    for x in np.arange(-7, 7.01, 0.5) for y in np.arange(-4, 4.01, 0.5)])
+    scene.add(grid)
+    spots = spots or [(-6.6, 3.5), (6.5, 3.4), (-6.5, -3.5), (6.6, -3.45), (-6.85, 0.2), (6.85, -0.6)]
+    for k, (x, y) in enumerate(spots):
+        st = sparkle(0.16 + 0.05 * (k % 2), PASTELS[k % len(PASTELS)] if k % 2 else PIVOT)
+        st.move_to([x, y, 0]).set_z_index(-1)
+        st.t0 = k * 0.9
+        st.base = st.copy()
+
+        def twinkle(m, dt):
+            m.t0 += dt
+            f = 0.75 + 0.25 * np.sin(2.4 * m.t0)
+            m.become(m.base.copy().scale(f).rotate(0.25 * np.sin(1.3 * m.t0)))
+        st.add_updater(twinkle)
+        scene.add(st)
+
+
+def mascot(color="#FFB5A7"):
+    """'Piv' - an original little blob mascot."""
+    body = Circle(radius=0.55, color=INK, stroke_width=4, fill_color=color, fill_opacity=1)
+    body.stretch(0.88, 1)
+    eyes = VGroup(*[Dot([dx, 0.1, 0], radius=0.07, color=INK) for dx in (-0.18, 0.18)])
+    shine = VGroup(*[Dot([dx + 0.025, 0.13, 0], radius=0.022, color=BG) for dx in (-0.18, 0.18)])
+    cheeks = VGroup(*[Ellipse(width=0.16, height=0.08, color="#F4729A", fill_opacity=0.8,
+                              stroke_width=0).move_to([dx, -0.06, 0]) for dx in (-0.33, 0.33)])
+    smile = Arc(radius=0.12, start_angle=PI * 1.15, angle=PI * 0.7, color=INK,
+                stroke_width=4).move_to([0, -0.1, 0])
+    sprout = VGroup(Line([0, 0.48, 0], [0.05, 0.7, 0], color=ZERO, stroke_width=4),
+                    Ellipse(width=0.22, height=0.12, color=ZERO, fill_opacity=1)
+                    .rotate(0.5).move_to([0.14, 0.72, 0]))
+    return VGroup(sprout, body, eyes, shine, cheeks, smile)
+
+
+def bubble(text, mob, direction=UR, fs=30):
+    """Cloud-style speech bubble next to the mascot (two little 'thought' dots)."""
+    t = T(text, fs, INK)
+    box = RoundedRectangle(width=t.width + 0.55, height=t.height + 0.45, corner_radius=0.28,
+                           color=INK, stroke_width=3, fill_color="#FFFFFF", fill_opacity=1)
+    t.move_to(box)
+    card = VGroup(box, t).next_to(mob, direction, buff=0.35)
+    a, b = mob.get_center(), box.get_center()
+    v = (b - a) / np.linalg.norm(b - a)
+    dots = VGroup(*[Circle(radius=r, color=INK, stroke_width=2.5, fill_color="#FFFFFF",
+                           fill_opacity=1).move_to(a + v * d)
+                    for r, d in ((0.06, 0.62), (0.1, 0.85))])
+    return VGroup(dots, card)
+
+
+def hop(m, h=0.25):
+    return m.animate(rate_func=there_and_back, run_time=0.5).shift(UP * h)
+
+
+def pop(m, **kw):
+    return GrowFromCenter(m, rate_func=BOUNCE, **kw)
 
 
 def bracket(top, bot, x, left=True, arm=0.16):
     d = arm if left else -arm
-    return VMobject(stroke_width=3, color=WHITE).set_points_as_corners(
+    return VMobject(stroke_width=4, color=INK).set_points_as_corners(
         [[x + d, top, 0], [x, top, 0], [x, bot, 0], [x + d, bot, 0]])
 
 
@@ -128,7 +215,7 @@ class AugMatrix(VGroup):
         for i, r in enumerate(rows):
             line = []
             for j, s in enumerate(r):
-                m = M(s, fs, RHS if j == 3 else WHITE).move_to(self.offset(i, j))
+                m = M(s, fs, RHS if j == 3 else INK).move_to(self.offset(i, j))
                 line.append(m)
             self.cells.append(line)
         self.entries = VGroup(*[c for line in self.cells for c in line])
@@ -138,7 +225,7 @@ class AugMatrix(VGroup):
         xbar = (self.offset(0, 2)[0] + self.offset(0, 3)[0]) / 2
         self.brackets = VGroup(bracket(top, bot, xl, True), bracket(top, bot, xr, False))
         self.bar = DashedLine([xbar, top - 0.05, 0], [xbar, bot + 0.05, 0],
-                              dash_length=0.1, color=GREY_B)
+                              dash_length=0.1, color=SOFT)
         self.add(self.entries, self.brackets, self.bar)
         if labels:
             self.rlabels = VGroup(*[
@@ -160,9 +247,9 @@ class AugMatrix(VGroup):
         """Animations that morph row i into new values (same mobjects kept)."""
         anims = []
         for j, s in enumerate(values):
-            c = colors[j] if colors else (RHS if j == 3 else WHITE)
+            c = colors[j] if colors else (RHS if j == 3 else INK)
             new = M(s, self.fs, c).move_to(self.pos(i, j))
-            anims.append(Transform(self.cells[i][j], new))
+            anims.append(Transform(self.cells[i][j], new, rate_func=BOUNCE))
         return anims
 
 
@@ -170,7 +257,7 @@ def calc_rows(label_lines, rows, x0, y0, gap=1.0, dy=0.7, fs=40):
     """Small table: label + 4 numbers per line, used for the side calculation."""
     g = VGroup()
     for k, (lab, vals, col) in enumerate(zip(label_lines, rows,
-                                               [WHITE, OP, ZERO])):
+                                               [INK, OP, ZERO])):
         y = y0 - k * dy
         line = VGroup(M(lab, fs, col).move_to([x0, y, 0]).align_to([x0 + 0.6, 0, 0], RIGHT))
         for j, v in enumerate(vals):
@@ -185,17 +272,22 @@ def calc_rows(label_lines, rows, x0, y0, gap=1.0, dy=0.7, fs=40):
 class S1_Hook(NScene):
     def construct(self):
         # opening frame: title, concept, name, ID
-        title = T("Gaussian Elimination", 72, WHITE, weight=BOLD).shift(UP * 1.3)
+        title = T("Gaussian Elimination", 72, INK, weight=BOLD).shift(UP * 1.3)
         sub = T("Solving a 3 × 3 system, one step at a time", 36, OP).next_to(title, DOWN, 0.4)
         who = VGroup(T(STUDENT_NAME, 32),
-                     T(f"Student ID: {STUDENT_ID}   ·   Batch: {BATCH}", 28, GREY_B),
-                     T(COURSE, 24, GREY_B)).arrange(DOWN, buff=0.2).shift(DOWN * 1.6)
+                     T(f"Student ID: {STUDENT_ID}   ·   Batch: {BATCH}", 28, SOFT),
+                     T(COURSE, 24, SOFT)).arrange(DOWN, buff=0.2).shift(DOWN * 1.6)
         self.cue("Hi! In this video we'll learn Gaussian elimination, a step-by-step "
                  "method for solving systems of linear equations.")
+        piv = mascot().scale(0.9).move_to([5.3, -1.9, 0])
+        hi = bubble("Hi!", piv, UL, 34)
         self.play(Write(title), FadeIn(sub, shift=UP * 0.2), run_time=1.5)
-        self.play(FadeIn(who), run_time=0.8)
+        self.play(FadeIn(who), pop(piv), run_time=0.8)
+        self.play(FadeIn(hi, scale=0.6), hop(piv))
+        self.play(Wiggle(piv, rotation_angle=0.15 * TAU), run_time=0.8)
         self.cue("")
-        self.play(FadeOut(VGroup(title, sub, who)), run_time=0.6)
+        self.play(FadeOut(VGroup(title, sub, who, hi)),
+                  piv.animate.scale(0.75).move_to([-6.0, -3.0, 0]), run_time=0.8)
 
         hard = VGroup(M(r"x + y + z = 6"), M(r"2x + y - z = 1"), M(r"x - y + 2z = 5")
                       ).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
@@ -203,16 +295,16 @@ class S1_Hook(NScene):
                       ).arrange(DOWN, buff=0.35, aligned_edge=RIGHT)
         hard.move_to(LEFT * 3.5 + DOWN * 0.2)
         easy.move_to(RIGHT * 3.5 + DOWN * 0.2)
-        box_h = SurroundingRectangle(hard, color=GREY_B, buff=0.35, corner_radius=0.15)
-        box_e = SurroundingRectangle(easy, color=GREY_B, buff=0.35, corner_radius=0.15)
-        lab_h = T("System A", 30, GREY_B).next_to(box_h, UP)
-        lab_e = T("System B", 30, GREY_B).next_to(box_e, UP)
+        box_h = SurroundingRectangle(hard, color=PLANE_COLORS[0], buff=0.35, corner_radius=0.3, stroke_width=4)
+        box_e = SurroundingRectangle(easy, color=PLANE_COLORS[1], buff=0.35, corner_radius=0.3, stroke_width=4)
+        lab_h = T("System A", 30, SOFT).next_to(box_h, UP)
+        lab_e = T("System B", 30, SOFT).next_to(box_e, UP)
 
         self.cue("Here are three equations in three unknowns, x, y and z. Can you see the "
                  "solution just by looking? Not really: every equation mixes all three variables.")
         self.play(FadeIn(lab_h), Create(box_h), Write(hard), run_time=2)
-        q = T("?", 96, PIVOT).next_to(box_h, DOWN, 0.3)
-        self.play(FadeIn(q, scale=0.5))
+        q = bubble("hmm... x? y? z?", piv, RIGHT, 28)
+        self.play(FadeIn(q, scale=0.6), hop(piv))
 
         self.cue("Now look at this system. The last equation says seven z equals twenty-one, "
                  "so z is three. Plug that in above, and y and x follow straight away.")
@@ -226,9 +318,11 @@ class S1_Hook(NScene):
                  "Let's see how, and why it works.")
         arrow = Arrow(box_h.get_right(), box_e.get_left(), buff=0.15, color=OP, stroke_width=6)
         same = T("same solution", 28, OP).next_to(arrow, UP, 0.15)
-        self.play(FadeOut(q), GrowArrow(arrow), FadeIn(same))
-        sol = M(r"(x, y, z) = (1, 2, 3)", 48, PIVOT).to_edge(DOWN, buff=0.5)
-        self.play(ReplacementTransform(zsol, sol))
+        wow = bubble("same answer?!", piv, RIGHT, 28)
+        self.play(FadeOut(q), GrowArrow(arrow, rate_func=BOUNCE), FadeIn(same))
+        sol = M(r"(x, y, z) = (1, 2, 3)", 48, PIVOT).to_edge(DOWN, buff=0.5).shift(RIGHT * 2)
+        self.play(ReplacementTransform(zsol, sol), FadeIn(wow, scale=0.6), hop(piv, 0.35))
+        self.play(hop(piv, 0.35))
         self.finish()
 
 
@@ -260,7 +354,7 @@ class S2_Concept(NScene):
         self.cue("Each row is one equation: we'll call them R one, R two and R three. Each column "
                  "belongs to one variable, x, y and z, and the last column holds the constants.")
         heads = VGroup(*[M(s, 36, c).move_to(aug.pos(0, j) + UP * 0.8)
-                         for j, (s, c) in enumerate(zip("xyzb", [GREY_B] * 3 + [RHS]))])
+                         for j, (s, c) in enumerate(zip("xyzb", [SOFT] * 3 + [RHS]))])
         self.play(FadeIn(aug.rlabels, shift=RIGHT * 0.2), FadeIn(heads, shift=DOWN * 0.2))
 
         mat = VGroup(aug, heads, A_brace, A_lab, b_brace, b_lab)
@@ -319,7 +413,8 @@ class S2_Concept(NScene):
         obj = Paragraph("By the end, you will be able to reduce a 3 × 3 system",
                         "to echelon form, solve it by back-substitution, and",
                         "explain why row operations preserve the solution set.",
-                        font_size=32, alignment="center", line_spacing=0.9)
+                        font_size=38, alignment="center", line_spacing=0.9,
+                        color=INK, font=BODY_FONT)
         box = VGroup(obj_t, obj).arrange(DOWN, buff=0.5)
         self.play(Transform(h, heading("What you'll learn")), FadeIn(box, shift=UP * 0.3))
         self.finish()
@@ -341,14 +436,14 @@ class S3_Intuition(N3DScene):
         return new
 
     def construct(self):
-        axes = ThreeDAxes(x_range=[-1, 4, 1], y_range=[-1, 5, 1], z_range=[-2, 8, 2],
-                          x_length=5.5, y_length=6, z_length=5.5,
-                          axis_config={"color": GREY_B, "stroke_width": 2})
+        axes = ThreeDAxes(x_range=[0, 3, 1], y_range=[0, 4, 1], z_range=[0, 6, 2],
+                          x_length=3.3, y_length=4, z_length=3.3,
+                          axis_config={"color": SOFT, "stroke_width": 2})
         axes.shift(-axes.c2p(1, 2, 3))          # put the solution point at the centre
         labels = axes.get_axis_labels(M("x", 36), M("y", 36), M("z", 36))
-        self.set_camera_orientation(phi=65 * DEGREES, theta=-20 * DEGREES, zoom=0.85)
+        self.set_camera_orientation(phi=65 * DEGREES, theta=-20 * DEGREES, zoom=0.95)
 
-        def plane(f, color, opacity=0.55):
+        def plane(f, color, opacity=0.62):
             return Surface(lambda u, v: axes.c2p(u, v, f(u, v)),
                            u_range=[-0.6, 2.6], v_range=[0.4, 3.6], resolution=(6, 6),
                            fill_opacity=opacity, checkerboard_colors=[color, color],
@@ -396,7 +491,7 @@ class S3_Intuition(N3DScene):
         self.cue("It tilts to a new position, but it still passes through the same point. Why? "
                  "If a point satisfies both R one and R two, it automatically satisfies "
                  "R two minus two R one.")
-        low = self.swap(low, bottom(r"R_1, R_2 \text{ true } \Rightarrow R_2 - 2R_1 \text{ true}", WHITE))
+        low = self.swap(low, bottom(r"R_1, R_2 \text{ true } \Rightarrow R_2 - 2R_1 \text{ true}", INK))
 
         self.cue("And the step can be undone: just add two R one back. So no solutions are "
                  "gained, and none are lost. The solution set is preserved.")
@@ -441,7 +536,7 @@ class S4_Example(NScene):
 
         # ---- step 1: pivot 1
         step = T("Step 1: clear column 1 below pivot 1", 30, OP).to_edge(DOWN, buff=0.5)
-        p1 = SurroundingRectangle(aug.cells[0][0], color=PIVOT, buff=0.15)
+        p1 = SurroundingRectangle(aug.cells[0][0], stroke_width=5, corner_radius=0.12, color=PIVOT, buff=0.15)
         self.cue("Step one. The first pivot is the one in the top-left corner. We use it to "
                  "create zeros below it, in column one.")
         self.play(FadeIn(step), Create(p1))
@@ -452,7 +547,7 @@ class S4_Example(NScene):
         calc = calc_rows([r"R_2", r"-2R_1", r"\text{new } R_2"],
                          [["2", "1", "-1", "1"], ["-2", "-2", "-2", "-12"], ["0", "-1", "-3", "-11"]],
                          X0, Y0)
-        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=GREY_B)
+        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=SOFT)
         self.cue("To clear the two in row two, subtract two times row one. Two minus two is zero, "
                  "one minus two is minus one, minus one minus two is minus three, and one minus "
                  "twelve is minus eleven.")
@@ -464,7 +559,7 @@ class S4_Example(NScene):
             self.wait(0.9)
 
         self.cue("The new row two replaces the old one.")
-        self.play(*aug.set_row(1, ["0", "-1", "-3", "-11"], [ZERO, WHITE, WHITE, RHS]),
+        self.play(*aug.set_row(1, ["0", "-1", "-3", "-11"], [ZERO, INK, INK, RHS]),
                   Indicate(calc[2], color=ZERO), run_time=1.3)
         self.play(FadeOut(VGroup(op, calc, rule)))
 
@@ -473,26 +568,26 @@ class S4_Example(NScene):
         calc = calc_rows([r"R_3", r"-R_1", r"\text{new } R_3"],
                          [["1", "-1", "2", "5"], ["-1", "-1", "-1", "-6"], ["0", "-2", "1", "-1"]],
                          X0, Y0)
-        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=GREY_B)
+        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=SOFT)
         self.cue("For row three, the leading entry is one, so we simply subtract row one. "
                  "That gives zero, minus two, one, and minus one.")
         self.play(FadeIn(op), FadeIn(calc[0]), FadeIn(calc[1]), Create(rule))
         self.play(FadeIn(calc[2], shift=DOWN * 0.15))
-        self.play(*aug.set_row(2, ["0", "-2", "1", "-1"], [ZERO, WHITE, WHITE, RHS]), run_time=1.3)
+        self.play(*aug.set_row(2, ["0", "-2", "1", "-1"], [ZERO, INK, INK, RHS]), run_time=1.3)
         self.play(FadeOut(VGroup(op, calc, rule)))
 
         # ---- step 2: pivot 2
         self.cue("Column one is now clear. Step two: our next pivot is minus one, "
                  "in row two, column two.")
         step2 = T("Step 2: clear column 2 below pivot 2", 30, OP).to_edge(DOWN, buff=0.5)
-        p2 = SurroundingRectangle(aug.cells[1][1], color=PIVOT, buff=0.15)
+        p2 = SurroundingRectangle(aug.cells[1][1], stroke_width=5, corner_radius=0.12, color=PIVOT, buff=0.15)
         self.play(Transform(step, step2), Create(p2))
 
         op = M(r"R_3 \to R_3 - 2R_2", 42, OP).move_to([X0 + 2.6, Y0 + 0.9, 0])
         calc = calc_rows([r"R_3", r"-2R_2", r"\text{new } R_3"],
                          [["0", "-2", "1", "-1"], ["0", "2", "6", "22"], ["0", "0", "7", "21"]],
                          X0, Y0)
-        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=GREY_B)
+        rule = Line([X0 + 0.7, Y0 - 1.05, 0], [X0 + 5.7, Y0 - 1.05, 0], color=SOFT)
         self.cue("To eliminate the minus two below it, use R three minus two R two. Minus two "
                  "plus two is zero, one plus six is seven, and minus one plus twenty-two is "
                  "twenty-one.")
@@ -500,13 +595,13 @@ class S4_Example(NScene):
         for j in range(5):
             self.play(FadeIn(calc[2][j], shift=DOWN * 0.15), run_time=0.45)
             self.wait(0.7)
-        self.play(*aug.set_row(2, ["0", "0", "7", "21"], [ZERO, ZERO, WHITE, RHS]), run_time=1.3)
+        self.play(*aug.set_row(2, ["0", "0", "7", "21"], [ZERO, ZERO, INK, RHS]), run_time=1.3)
         self.play(FadeOut(VGroup(op, calc, rule)))
 
         # ---- echelon form reached
         self.cue("And there it is: row echelon form. Three pivots on a staircase, "
                  "and zeros below every pivot.")
-        p3 = SurroundingRectangle(aug.cells[2][2], color=PIVOT, buff=0.15)
+        p3 = SurroundingRectangle(aug.cells[2][2], stroke_width=5, corner_radius=0.12, color=PIVOT, buff=0.15)
         stair = VMobject(color=PIVOT, stroke_width=4).set_points_as_corners([
             aug.pos(0, 0) + [-0.4, -0.42, 0], aug.pos(0, 0) + [0.52, -0.42, 0],
             aug.pos(1, 1) + [-0.52, -0.42, 0], aug.pos(1, 1) + [0.52, -0.42, 0],
@@ -561,6 +656,11 @@ class S4_Example(NScene):
             self.play(Write(c), run_time=0.9)
             self.play(FadeIn(tick, scale=1.5), run_time=0.4)
             self.wait(0.8)
+        piv = mascot().scale(0.85).move_to([5.0, -2.6, 0])
+        yay = bubble("it works!", piv, LEFT, 30)
+        self.play(pop(piv))
+        self.play(FadeIn(yay, scale=0.6), hop(piv, 0.4),
+                  Flash(sol, color=PIVOT, line_length=0.35, num_lines=14, flash_radius=2.2))
         self.finish()
 
 
@@ -576,11 +676,11 @@ class S5_Interpretation(NScene):
             for j in range(i):
                 aug.cells[i][j].set_color(ZERO)
         aug.shift(LEFT * 3.3 + UP * 0.4)
-        piv = VGroup(*[Circle(radius=0.38, color=PIVOT).move_to(aug.pos(i, i)) for i in range(3)])
+        piv = VGroup(*[Circle(radius=0.38, color=PIVOT, stroke_width=5).move_to(aug.pos(i, i)) for i in range(3)])
         info = VGroup(
             T("3 pivots, 3 unknowns", 34),
-            T("pivot in every column of A", 30, GREY_B),
-            T("→ no free variables", 30, GREY_B),
+            T("pivot in every column of A", 30, SOFT),
+            T("→ no free variables", 30, SOFT),
             T("→ exactly one solution", 34, PIVOT),
         ).arrange(DOWN, aligned_edge=LEFT, buff=0.3).shift(RIGHT * 3 + UP * 0.4)
 
@@ -602,7 +702,7 @@ class S5_Interpretation(NScene):
 
         def card(title, rowtex, meaning, col):
             r = M(rowtex, 36)
-            body = VGroup(T(title, 30, col, weight=BOLD), T("last row:", 22, GREY_B), r,
+            body = VGroup(T(title, 30, col, weight=BOLD), T("last row:", 22, SOFT), r,
                           T(meaning, 24)).arrange(DOWN, buff=0.3)
             box = RoundedRectangle(width=4.1, height=3.6, corner_radius=0.2, color=col)
             body.move_to(box)
@@ -629,7 +729,7 @@ class S5_Interpretation(NScene):
 
         self.cue("So after elimination, the pivots tell you everything: one solution, none, "
                  "or infinitely many.")
-        self.play(Indicate(VGroup(c1[1][0], c2[1][0], c3[1][0]), color=WHITE, scale_factor=1.1))
+        self.play(Indicate(VGroup(c1[1][0], c2[1][0], c3[1][0]), color=INK, scale_factor=1.1))
         self.finish()
 
 
@@ -665,9 +765,15 @@ class S6_Summary(NScene):
 
         self.cue("Thanks for watching! References, tools and the AI disclosure are on screen now.")
         self.play(FadeOut(VGroup(h, items)))
+        piv = mascot().scale(1.4)
+        bye = bubble("bye! keep pivoting :)", piv, UR, 34)
+        self.play(pop(piv))
+        self.play(FadeIn(bye, scale=0.6), Wiggle(piv, rotation_angle=0.12 * TAU), run_time=1)
+        self.play(hop(piv, 0.4))
+        self.play(FadeOut(VGroup(piv, bye), shift=DOWN * 0.3), run_time=0.6)
         credits = VGroup(
-            T("Gaussian Elimination", 44, WHITE, weight=BOLD),
-            T(f"{STUDENT_NAME}  ·  {STUDENT_ID}  ·  Batch {BATCH}", 28, GREY_B),
+            T("Gaussian Elimination", 44, INK, weight=BOLD),
+            T(f"{STUDENT_NAME}  ·  {STUDENT_ID}  ·  Batch {BATCH}", 28, SOFT),
             T("References", 28, OP, weight=BOLD),
             T("G. Strang, Introduction to Linear Algebra, 5th ed., Ch. 2\n"
               "D. C. Lay, Linear Algebra and Its Applications, Ch. 1\n"

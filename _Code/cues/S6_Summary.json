@@ -1,29 +1,29 @@
 {
- "duration": 29.633333333333432,
+ "duration": 32.86666666666736,
  "cues": [
   {
    "start": 0.0,
-   "end": 2.2333333333333334,
+   "end": 2.2666666666666684,
    "text": "Let's recap three key takeaways."
   },
   {
-   "start": 2.2333333333333334,
-   "end": 6.133333333333329,
+   "start": 2.2666666666666684,
+   "end": 6.199999999999988,
    "text": "One: write the system as an augmented matrix, A bar b."
   },
   {
-   "start": 6.133333333333329,
-   "end": 12.899999999999991,
+   "start": 6.199999999999988,
+   "end": 12.999999999999964,
    "text": "Two: use row operations to reach echelon form. They change the equations, but never the solution set."
   },
   {
-   "start": 12.899999999999991,
-   "end": 22.433333333333323,
+   "start": 12.999999999999964,
+   "end": 22.566666666666947,
    "text": "Three: solve by back-substitution, check in the original equations, and read the pivots to know if the solution is unique, impossible, or infinite."
   },
   {
-   "start": 22.433333333333323,
-   "end": 28.633333333333432,
+   "start": 22.566666666666947,
+   "end": 31.86666666666741,
    "text": "Thanks for watching! References, tools and the AI disclosure are on screen now."
   }
  ]
